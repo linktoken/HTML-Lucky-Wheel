@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky Wheel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            overflow: hidden;
+        }
+        .wheel-pointer {
+            clip-path: polygon(50% 100%, 0 0, 100% 0);
+        }
+        @keyframes pop-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55) forwards;
+        }
+        @keyframes confetti {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-100vh) rotate(360deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #f59e0b;
+            animation: confetti 3s ease-out forwards;
+        }
+        .tab-active {
+            background-color: #0891b2 !important;
+            color: white !important;
+        }
+        .tab-inactive {
+            color: #d1d5db;
+        }
+        .tab-inactive:hover {
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center h-screen w-screen p-4 md:p-8">
+
+    <!-- Main Container -->
+    <div class="w-full h-full flex items-center justify-center gap-8">
+
+        <!-- Left Panel: Controls and Name List -->
+        <div class="w-full max-w-sm h-full flex flex-col bg-gray-800 p-6 rounded-2xl shadow-lg">
+            <h1 class="text-3xl font-bold text-center mb-4 text-cyan-400">Lucky Wheel</h1>
+            
+            <!-- Tab Navigation -->
+            <div class="flex mb-4 bg-gray-700 rounded-lg p-1">
+                <button id="setupTab" class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition-colors duration-200 tab-active">
+                    Setup
+                </button>
+                <button id="participantsTab" class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition-colors duration-200 tab-inactive">
+                    Participants
+                </button>
+                <button id="historyTab" class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition-colors duration-200 tab-inactive">
+                    History
+                </button>
+            </div>
+
+            <!-- Tab Content Container -->
+            <div class="flex-grow flex flex-col min-h-0">
+                <!-- Setup Tab -->
+                <div id="setupContent" class="flex flex-col h-full">
+                    <h2 class="text-xl font-semibold mb-2">Add Participants</h2>
+                    <p class="text-sm text-gray-400 mb-3">Enter one name per line.</p>
+                    <textarea id="nameInput" class="w-full flex-grow p-3 bg-gray-700 border border-gray-600 rounded-lg text-white resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="John Doe&#10;Jane Smith&#10;Mike Johnson&#10;Sarah Wilson"></textarea>
+                    <button id="addNamesBtn" class="w-full mt-3 py-3 bg-cyan-600 hover:bg-cyan-700 rounded-lg font-semibold text-lg transition-colors duration-300">
+                        Update Wheel
+                    </button>
+                    <div class="mt-4 p-3 bg-gray-700 rounded-lg">
+                        <p class="text-sm text-gray-300">
+                            <strong>Tip:</strong> Use Ctrl+Enter to quickly update the wheel
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Participants Tab -->
+                <div id="participantsContent" class="flex-col h-full" style="display: none;">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-xl font-semibold">Participant List</h2>
+                        <span class="bg-cyan-600 text-white px-2 py-1 rounded-full text-sm font-semibold" id="participantCount2">0</span>
+                    </div>
+                    <div id="nameList" class="flex-grow overflow-y-auto pr-2">
+                        <!-- Names will be populated here -->
+                    </div>
+                    <button id="clearParticipantsBtn" class="w-full mt-3 py-2 bg-red-600 hover:bg-red-700 rounded-lg font-semibold transition-colors duration-300">
+                        Clear All Participants
+                    </button>
+                </div>
+
+                <!-- History Tab -->
+                <div id="historyContent" class="flex-col h-full" style="display: none;">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-xl font-semibold">Winner History</h2>
+                        <span class="bg-green-600 text-white px-2 py-1 rounded-full text-sm font-semibold" id="winnerCount2">0</span>
+                    </div>
+                    <div id="winnerList" class="flex-grow overflow-y-auto pr-2">
+                        <!-- Winners will be populated here -->
+                    </div>
+                    <button id="clearHistoryBtn" class="w-full mt-3 py-2 bg-red-600 hover:bg-red-700 rounded-lg font-semibold transition-colors duration-300">
+                        Clear History
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: The Wheel -->
+        <div class="flex-grow h-full flex flex-col items-center justify-center relative">
+            <div class="absolute z-10" style="top: calc(50% - 400px + 20px); left: 50%; transform: translateX(-50%);">
+                 <div class="w-10 h-14 bg-white wheel-pointer shadow-lg"></div>
+            </div>
+            <canvas id="wheelCanvas" width="800" height="800" class="max-w-full max-h-full"></canvas>
+            <button id="spinBtn" class="absolute bottom-8 py-4 px-12 bg-green-500 hover:bg-green-600 disabled:bg-gray-500 disabled:cursor-not-allowed text-white text-2xl font-bold rounded-full shadow-lg transition-transform duration-300 transform hover:scale-105">
+                SPIN!
+            </button>
+        </div>
+    </div>
+
+    <!-- Winner Modal -->
+    <div id="winnerModal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50" style="display: none;">
+        <div class="bg-gray-800 p-10 md:p-16 rounded-2xl shadow-2xl text-center animate-pop-in relative overflow-hidden">
+            <div id="confettiContainer" class="absolute inset-0 pointer-events-none"></div>
+            <h2 class="text-2xl font-light text-gray-300 mb-2">Congratulations!</h2>
+            <p id="winnerName" class="text-5xl md:text-7xl font-bold text-yellow-400 my-4"></p>
+            <div class="flex gap-4 mt-8">
+                <button id="closeModalBtn" class="py-3 px-8 bg-gray-600 hover:bg-gray-700 rounded-lg font-semibold text-lg transition-colors duration-300">
+                    Close
+                </button>
+                <button id="removeAndSpinBtn" class="flex-grow py-3 px-8 bg-cyan-600 hover:bg-cyan-700 rounded-lg font-semibold text-lg transition-colors duration-300">
+                    Remove Winner & Spin Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        var canvas, ctx, spinBtn, nameInput, addNamesBtn, nameList, participantCount, participantCount2;
+        var winnerModal, winnerName, closeModalBtn, removeAndSpinBtn, winnerList, winnerCount, winnerCount2;
+        var confettiContainer, setupTab, participantsTab, historyTab;
+        var setupContent, participantsContent, historyContent, clearParticipantsBtn, clearHistoryBtn;
+
+        // Wheel State
+        var participants = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank'];
+        var winners = [];
+        var currentWinner = null;
+        var colors = ['#16a34a', '#0ea5e9', '#d946ef', '#f97316', '#eab308', '#ef4444', '#6366f1', '#8b5cf6', '#06b6d4', '#10b981'];
+        var startAngle = 0;
+        var arc = 0;
+        var spinTimeout = null;
+        var isSpinning = false;
+        var spinAngleStart = 0;
+        var spinTime = 0;
+        var spinTimeTotal = 0;
+
+        function initializeElements() {
+            canvas = document.getElementById('wheelCanvas');
+            ctx = canvas.getContext('2d');
+            spinBtn = document.getElementById('spinBtn');
+            nameInput = document.getElementById('nameInput');
+            addNamesBtn = document.getElementById('addNamesBtn');
+            nameList = document.getElementById('nameList');
+            participantCount = document.getElementById('participantCount');
+            participantCount2 = document.getElementById('participantCount2');
+            winnerModal = document.getElementById('winnerModal');
+            winnerName = document.getElementById('winnerName');
+            closeModalBtn = document.getElementById('closeModalBtn');
+            removeAndSpinBtn = document.getElementById('removeAndSpinBtn');
+            winnerList = document.getElementById('winnerList');
+            winnerCount = document.getElementById('winnerCount');
+            winnerCount2 = document.getElementById('winnerCount2');
+            confettiContainer = document.getElementById('confettiContainer');
+            setupTab = document.getElementById('setupTab');
+            participantsTab = document.getElementById('participantsTab');
+            historyTab = document.getElementById('historyTab');
+            setupContent = document.getElementById('setupContent');
+            participantsContent = document.getElementById('participantsContent');
+            historyContent = document.getElementById('historyContent');
+            clearParticipantsBtn = document.getElementById('clearParticipantsBtn');
+            clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        }
+
+        function formatDateTime(date) {
+            var options = {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            };
+            return date.toLocaleDateString('en-US', options);
+        }
+
+        function formatTimeAgo(date) {
+            var now = new Date();
+            var diffMs = now - date;
+            var diffSecs = Math.floor(diffMs / 1000);
+            var diffMins = Math.floor(diffSecs / 60);
+            var diffHours = Math.floor(diffMins / 60);
+            var diffDays = Math.floor(diffHours / 24);
+
+            if (diffSecs < 60) return 'Just now';
+            if (diffMins < 60) return diffMins + ' min ago';
+            if (diffHours < 24) return diffHours + ' hour' + (diffHours === 1 ? '' : 's') + ' ago';
+            if (diffDays < 7) return diffDays + ' day' + (diffDays === 1 ? '' : 's') + ' ago';
+            return formatDateTime(date);
+        }
+
+        function drawWheel() {
+            if (!ctx || participants.length === 0) {
+                if (ctx) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.fillStyle = '#374151';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.fillStyle = '#9ca3af';
+                    ctx.font = '24px Poppins';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Add participants to start', canvas.width / 2, canvas.height / 2);
+                }
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            var centerX = canvas.width / 2;
+            var centerY = canvas.height / 2;
+            var radius = Math.min(centerX, centerY) - 20;
+
+            for (var i = 0; i < participants.length; i++) {
+                var angle = startAngle + i * arc;
+                
+                // Draw slice
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, angle, angle + arc, false);
+                ctx.lineTo(centerX, centerY);
+                ctx.fill();
+
+                // Draw slice border
+                ctx.strokeStyle = '#1f2937';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Draw text
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + arc / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 18px Poppins';
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 3;
+                ctx.fillText(participants[i], radius - 20, 6);
+                ctx.restore();
+            }
+
+            // Draw center circle
+            ctx.fillStyle = '#1f2937';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 30, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+        }
+
+        function rotateWheel() {
+            spinTime += 30;
+            if (spinTime >= spinTimeTotal) {
+                stopRotateWheel();
+                return;
+            }
+            var spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
+            startAngle += (spinAngle * Math.PI / 180);
+            drawWheel();
+            spinTimeout = requestAnimationFrame(rotateWheel);
+        }
+
+        function easeOut(t, b, c, d) {
+            t /= d;
+            return c * (-Math.pow(2, -10 * t) + 1) + b;
+        }
+
+        function stopRotateWheel() {
+            if (spinTimeout) {
+                cancelAnimationFrame(spinTimeout);
+            }
+            isSpinning = false;
+            spinBtn.disabled = false;
+            spinBtn.textContent = 'SPIN!';
+
+            var degrees = startAngle * 180 / Math.PI + 90;
+            var arcd = arc * 180 / Math.PI;
+            var index = Math.floor((360 - degrees % 360) / arcd);
+            currentWinner = participants[index % participants.length];
+            
+            showWinner(currentWinner);
+        }
+
+        function spin() {
+            if (isSpinning || participants.length < 2) return;
+            
+            isSpinning = true;
+            spinBtn.disabled = true;
+            spinBtn.textContent = 'SPINNING...';
+            spinAngleStart = Math.random() * 10 + 10;
+            spinTime = 0;
+            spinTimeTotal = Math.random() * 3000 + 4000;
+            rotateWheel();
+        }
+
+        function createConfetti() {
+            var confettiColors = ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#8b5cf6'];
+            for (var i = 0; i < 50; i++) {
+                var confetti = document.createElement('div');
+                confetti.className = 'confetti-piece';
+                confetti.style.left = Math.random() * 100 + '%';
+                confetti.style.backgroundColor = confettiColors[Math.floor(Math.random() * confettiColors.length)];
+                confetti.style.animationDelay = Math.random() * 2 + 's';
+                confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                confettiContainer.appendChild(confetti);
+                
+                setTimeout(function(piece) {
+                    return function() {
+                        if (piece.parentNode) {
+                            piece.parentNode.removeChild(piece);
+                        }
+                    };
+                }(confetti), 5000);
+            }
+        }
+
+        function showWinner(winner) {
+            winnerName.textContent = winner;
+            winnerModal.style.display = 'flex';
+            createConfetti();
+        }
+
+        function hideWinner() {
+            winnerModal.style.display = 'none';
+            confettiContainer.innerHTML = '';
+        }
+
+        function removeWinnerAndSpin() {
+            if (!currentWinner) return;
+
+            // Record winner with timestamp
+            var isNewWinner = true;
+            for (var i = 0; i < winners.length; i++) {
+                if (winners[i].name === currentWinner) {
+                    isNewWinner = false;
+                    break;
+                }
+            }
+            if (isNewWinner) {
+                var now = new Date();
+                winners.push({
+                    name: currentWinner,
+                    timestamp: now,
+                    dateString: formatDateTime(now)
+                });
+            }
+            updateWinnerList();
+
+            // Remove from participants
+            var winnerIndex = participants.indexOf(currentWinner);
+            if (winnerIndex > -1) {
+                participants.splice(winnerIndex, 1);
+            }
+
+            // Reset for next round
+            currentWinner = null;
+            arc = participants.length > 0 ? (2 * Math.PI / participants.length) : 0;
+            updateParticipantList();
+            updateNameInput();
+            drawWheel();
+            hideWinner();
+
+            // Spin again if there are enough participants
+            if (participants.length >= 2) {
+                setTimeout(spin, 500);
+            }
+        }
+
+        function switchTab(activeTabName) {
+            // Reset all tabs
+            setupTab.className = setupTab.className.replace('tab-active', 'tab-inactive');
+            participantsTab.className = participantsTab.className.replace('tab-active', 'tab-inactive');
+            historyTab.className = historyTab.className.replace('tab-active', 'tab-inactive');
+            
+            // Hide all content
+            setupContent.style.display = 'none';
+            participantsContent.style.display = 'none';
+            historyContent.style.display = 'none';
+
+            // Activate selected tab
+            if (activeTabName === 'setup') {
+                setupTab.className = setupTab.className.replace('tab-inactive', 'tab-active');
+                setupContent.style.display = 'flex';
+            } else if (activeTabName === 'participants') {
+                participantsTab.className = participantsTab.className.replace('tab-inactive', 'tab-active');
+                participantsContent.style.display = 'flex';
+            } else if (activeTabName === 'history') {
+                historyTab.className = historyTab.className.replace('tab-inactive', 'tab-active');
+                historyContent.style.display = 'flex';
+            }
+        }
+
+        function removeParticipant(index) {
+            participants.splice(index, 1);
+            arc = participants.length > 0 ? (2 * Math.PI / participants.length) : 0;
+            updateParticipantList();
+            updateNameInput();
+            drawWheel();
+        }
+
+        function removeWinner(index) {
+            winners.splice(index, 1);
+            updateWinnerList();
+        }
+
+        function clearAllParticipants() {
+            participants = [];
+            arc = 0;
+            updateParticipantList();
+            updateNameInput();
+            drawWheel();
+        }
+
+        function clearHistory() {
+            winners = [];
+            updateWinnerList();
+        }
+
+        function updateNameInput() {
+            nameInput.value = participants.join('\n');
+        }
+
+        function handleAddNames() {
+            var inputValue = nameInput.value || '';
+            var names = inputValue
+                .split('\n')
+                .map(function(name) { return name.trim(); })
+                .filter(function(name) { return name !== ''; });
+            
+            if (names.length > 0) {
+                participants = names;
+                winners = [];
+                currentWinner = null;
+                arc = 2 * Math.PI / participants.length;
+                drawWheel();
+                updateParticipantList();
+                updateWinnerList();
+            }
+        }
+
+        function updateParticipantList() {
+            if (!nameList) return;
+            
+            nameList.innerHTML = '';
+            if (participants.length === 0) {
+                nameList.innerHTML = '<p class="text-gray-400 text-center">No participants yet.</p>';
+            } else {
+                for (var i = 0; i < participants.length; i++) {
+                    var name = participants[i];
+                    var div = document.createElement('div');
+                    div.className = 'bg-gray-700 p-3 rounded-md mb-2 text-sm flex items-center justify-between';
+                    
+                    var nameSpan = document.createElement('span');
+                    nameSpan.textContent = name;
+                    
+                    var removeBtn = document.createElement('button');
+                    removeBtn.textContent = '×';
+                    removeBtn.className = 'text-red-400 hover:text-red-300 font-bold text-lg ml-2 w-6 h-6 flex items-center justify-center';
+                    removeBtn.onclick = (function(index) {
+                        return function() { removeParticipant(index); };
+                    })(i);
+                    
+                    div.appendChild(nameSpan);
+                    div.appendChild(removeBtn);
+                    nameList.appendChild(div);
+                }
+            }
+            if (participantCount) participantCount.textContent = participants.length;
+            if (participantCount2) participantCount2.textContent = participants.length;
+        }
+
+        function updateWinnerList() {
+            if (!winnerList) return;
+            
+            winnerList.innerHTML = '';
+            if (winners.length === 0) {
+                winnerList.innerHTML = '<p class="text-gray-400 text-center">No winners yet.</p>';
+            } else {
+                var reversedWinners = winners.slice().reverse();
+                for (var i = 0; i < reversedWinners.length; i++) {
+                    var winner = reversedWinners[i];
+                    var div = document.createElement('div');
+                    div.className = 'bg-green-800/50 p-3 rounded-md mb-2 text-sm';
+                    
+                    var nameDiv = document.createElement('div');
+                    nameDiv.className = 'flex items-center justify-between mb-1';
+                    
+                    var nameSpan = document.createElement('span');
+                    nameSpan.className = 'font-semibold';
+                    nameSpan.textContent = (winners.length - i) + '. ' + winner.name;
+                    
+                    var removeBtn = document.createElement('button');
+                    removeBtn.textContent = '×';
+                    removeBtn.className = 'text-red-400 hover:text-red-300 font-bold text-lg w-6 h-6 flex items-center justify-center';
+                    removeBtn.onclick = (function(index) {
+                        return function() { removeWinner(winners.length - index - 1); };
+                    })(i);
+                    
+                    var timeDiv = document.createElement('div');
+                    timeDiv.className = 'text-xs text-gray-300';
+                    timeDiv.textContent = formatTimeAgo(winner.timestamp);
+                    timeDiv.title = winner.dateString; // Show full date on hover
+                    
+                    nameDiv.appendChild(nameSpan);
+                    nameDiv.appendChild(removeBtn);
+                    div.appendChild(nameDiv);
+                    div.appendChild(timeDiv);
+                    winnerList.appendChild(div);
+                }
+            }
+            if (winnerCount) winnerCount.textContent = winners.length;
+            if (winnerCount2) winnerCount2.textContent = winners.length;
+        }
+
+        function setupEventListeners() {
+            setupTab.addEventListener('click', function() { switchTab('setup'); });
+            participantsTab.addEventListener('click', function() { switchTab('participants'); });
+            historyTab.addEventListener('click', function() { switchTab('history'); });
+            clearParticipantsBtn.addEventListener('click', clearAllParticipants);
+            clearHistoryBtn.addEventListener('click', clearHistory);
+            spinBtn.addEventListener('click', spin);
+            addNamesBtn.addEventListener('click', handleAddNames);
+            closeModalBtn.addEventListener('click', hideWinner);
+            removeAndSpinBtn.addEventListener('click', removeWinnerAndSpin);
+            winnerModal.addEventListener('click', function(e) {
+                if (e.target === winnerModal) {
+                    hideWinner();
+                }
+            });
+
+            // Enter key support for textarea
+            nameInput.addEventListener('keydown', function(e) {
+                if (e.ctrlKey && e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddNames();
+                }
+            });
+        }
+
+        function init() {
+            initializeElements();
+            arc = 2 * Math.PI / participants.length;
+            nameInput.value = participants.join('\n');
+            updateParticipantList();
+            updateWinnerList();
+            drawWheel();
+            setupEventListeners();
+        }
+
+        // Initialize when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
